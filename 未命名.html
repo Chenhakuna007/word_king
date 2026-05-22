@@ -1,0 +1,1525 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>童趣单词王 - 小朋友背单词</title>
+    <script src="https://cdn.tailwindcss.com"></script>
+    <link href="https://cdn.jsdelivr.net/npm/font-awesome@4.7.0/css/font-awesome.min.css" rel="stylesheet">
+    <script>
+        tailwind.config = {
+            theme: {
+                extend: {
+                    colors: {
+                        primary: '#FF6B6B',
+                        secondary: '#4ECDC4',
+                        accent: '#FFE66D',
+                        success: '#95E1D3',
+                        info: '#A8E6CF',
+                        warning: '#FFD93D',
+                        danger: '#FF8B94',
+                        light: '#F7F9FC',
+                        dark: '#2C3E50'
+                    },
+                    fontFamily: {
+                        comic: ['Comic Sans MS', 'cursive', 'sans-serif'],
+                    },
+                }
+            }
+        }
+    </script>
+    <style type="text/tailwindcss">
+        @layer utilities {
+            .card-shadow {
+                box-shadow: 0 10px 25px -5px rgba(0, 0, 0, 0.1), 0 10px 10px -5px rgba(0, 0, 0, 0.04);
+            }
+            .btn-bounce {
+                transition: transform 0.2s;
+            }
+            .btn-bounce:active {
+                transform: scale(0.95);
+            }
+            .word-card {
+                perspective: 1000px;
+                height: 200px;
+            }
+            .word-card-inner {
+                position: relative;
+                width: 100%;
+                height: 100%;
+                transition: transform 0.6s;
+                transform-style: preserve-3d;
+            }
+            .word-card.flipped .word-card-inner {
+                transform: rotateY(180deg);
+            }
+            .word-card-front, .word-card-back {
+                position: absolute;
+                width: 100%;
+                height: 100%;
+                backface-visibility: hidden;
+                border-radius: 1rem;
+                display: flex;
+                flex-direction: column;
+                justify-content: center;
+                align-items: center;
+                padding: 1rem;
+            }
+            .word-card-back {
+                transform: rotateY(180deg);
+            }
+            .confetti {
+                position: absolute;
+                width: 10px;
+                height: 10px;
+                background-color: #f00;
+                animation: confetti-fall 3s ease-in-out forwards;
+            }
+            @keyframes confetti-fall {
+                0% {
+                    transform: translateY(0) rotate(0deg);
+                    opacity: 1;
+                }
+                100% {
+                    transform: translateY(500px) rotate(720deg);
+                    opacity: 0;
+                }
+            }
+            .progress-ring {
+                transform: rotate(-90deg);
+            }
+            .progress-ring-circle {
+                transition: stroke-dashoffset 0.35s;
+                transform-origin: 50% 50%;
+            }
+        }
+    </style>
+</head>
+<body class="bg-gradient-to-br from-blue-50 to-purple-50 min-h-screen font-comic">
+    <!-- 顶部导航栏 -->
+    <nav class="bg-white shadow-md sticky top-0 z-50">
+        <div class="max-w-md mx-auto px-4 py-3 flex justify-between items-center">
+            <h1 class="text-2xl font-bold text-primary flex items-center">
+                <i class="fa fa-book mr-2"></i>童趣单词王
+            </h1>
+            <div class="flex items-center space-x-3">
+                <div class="flex items-center bg-accent/20 px-3 py-1 rounded-full">
+                    <i class="fa fa-star text-warning mr-1"></i>
+                    <span id="totalPoints" class="font-bold">0</span>
+                </div>
+                <div class="flex items-center bg-secondary/20 px-3 py-1 rounded-full">
+                    <i class="fa fa-trophy text-primary mr-1"></i>
+                    <span id="userLevel" class="font-bold">Lv.1</span>
+                </div>
+            </div>
+        </div>
+    </nav>
+
+    <!-- 主内容区 -->
+    <main class="max-w-md mx-auto px-4 py-6 pb-24">
+        <!-- 首页 -->
+        <div id="homePage" class="page">
+            <!-- 用户信息卡片 -->
+            <div class="bg-white rounded-2xl p-4 mb-6 card-shadow">
+                <div class="flex items-center justify-between mb-4">
+                    <div class="flex items-center">
+                        <div class="w-16 h-16 bg-gradient-to-r from-primary to-secondary rounded-full flex items-center justify-center text-white text-2xl font-bold mr-4">
+                            <i class="fa fa-child"></i>
+                        </div>
+                        <div>
+                            <h2 class="text-xl font-bold text-dark">小朋友</h2>
+                            <p class="text-gray-500">坚持学习，天天进步！</p>
+                        </div>
+                    </div>
+                    <button id="settingsBtn" class="text-gray-400 hover:text-primary text-xl">
+                        <i class="fa fa-cog"></i>
+                    </button>
+                </div>
+                
+                <!-- 今日学习进度 -->
+                <div class="mb-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <h3 class="font-bold text-dark">今日学习进度</h3>
+                        <span id="todayProgress" class="text-sm text-gray-500">0/10</span>
+                    </div>
+                    <div class="w-full bg-gray-200 rounded-full h-4">
+                        <div id="todayProgressBar" class="bg-gradient-to-r from-primary to-secondary h-4 rounded-full transition-all duration-500" style="width: 0%"></div>
+                    </div>
+                </div>
+                
+                <!-- 连续打卡 -->
+                <div class="flex justify-between">
+                    <div class="text-center">
+                        <p class="text-2xl font-bold text-primary" id="streakDays">0</p>
+                        <p class="text-sm text-gray-500">连续打卡</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-2xl font-bold text-secondary" id="totalWords">0</p>
+                        <p class="text-sm text-gray-500">已学单词</p>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-2xl font-bold text-accent" id="masteredWords">0</p>
+                        <p class="text-sm text-gray-500">已掌握</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 功能按钮 -->
+            <div class="grid grid-cols-2 gap-4 mb-6">
+                <button id="startLearnBtn" class="bg-gradient-to-r from-primary to-secondary text-white rounded-2xl p-6 card-shadow btn-bounce flex flex-col items-center justify-center">
+                    <i class="fa fa-play-circle text-4xl mb-2"></i>
+                    <span class="text-lg font-bold">开始学习</span>
+                </button>
+                <button id="reviewBtn" class="bg-gradient-to-r from-secondary to-info text-white rounded-2xl p-6 card-shadow btn-bounce flex flex-col items-center justify-center">
+                    <i class="fa fa-refresh text-4xl mb-2"></i>
+                    <span class="text-lg font-bold">复习单词</span>
+                </button>
+                <button id="wordLibraryBtn" class="bg-gradient-to-r from-accent to-warning text-white rounded-2xl p-6 card-shadow btn-bounce flex flex-col items-center justify-center">
+                    <i class="fa fa-book text-4xl mb-2"></i>
+                    <span class="text-lg font-bold">词库选择</span>
+                </button>
+                <button id="rewardsBtn" class="bg-gradient-to-r from-success to-secondary text-white rounded-2xl p-6 card-shadow btn-bounce flex flex-col items-center justify-center">
+                    <i class="fa fa-gift text-4xl mb-2"></i>
+                    <span class="text-lg font-bold">积分奖励</span>
+                </button>
+            </div>
+            
+            <!-- 今日打卡 -->
+            <div class="bg-white rounded-2xl p-4 card-shadow">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-dark">今日打卡</h3>
+                    <button id="checkInBtn" class="bg-primary text-white px-4 py-2 rounded-full btn-bounce">
+                        <i class="fa fa-calendar-check-o mr-1"></i>立即打卡
+                    </button>
+                </div>
+                <div class="grid grid-cols-7 gap-2">
+                    <div class="text-center">
+                        <p class="text-xs text-gray-500">一</p>
+                        <div class="w-8 h-8 rounded-full bg-gray-200 mx-auto flex items-center justify-center text-xs" data-day="1"></div>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-xs text-gray-500">二</p>
+                        <div class="w-8 h-8 rounded-full bg-gray-200 mx-auto flex items-center justify-center text-xs" data-day="2"></div>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-xs text-gray-500">三</p>
+                        <div class="w-8 h-8 rounded-full bg-gray-200 mx-auto flex items-center justify-center text-xs" data-day="3"></div>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-xs text-gray-500">四</p>
+                        <div class="w-8 h-8 rounded-full bg-gray-200 mx-auto flex items-center justify-center text-xs" data-day="4"></div>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-xs text-gray-500">五</p>
+                        <div class="w-8 h-8 rounded-full bg-gray-200 mx-auto flex items-center justify-center text-xs" data-day="5"></div>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-xs text-gray-500">六</p>
+                        <div class="w-8 h-8 rounded-full bg-gray-200 mx-auto flex items-center justify-center text-xs" data-day="6"></div>
+                    </div>
+                    <div class="text-center">
+                        <p class="text-xs text-gray-500">日</p>
+                        <div class="w-8 h-8 rounded-full bg-gray-200 mx-auto flex items-center justify-center text-xs" data-day="0"></div>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 学习页面 -->
+        <div id="learnPage" class="page hidden">
+            <div class="flex justify-between items-center mb-6">
+                <button id="backToHomeBtn" class="text-gray-500 hover:text-primary text-xl">
+                    <i class="fa fa-arrow-left"></i>
+                </button>
+                <h2 class="text-xl font-bold text-dark" id="learnTitle">学习单词</h2>
+                <div class="flex items-center">
+                    <span id="currentWordIndex" class="font-bold text-primary">1</span>
+                    <span class="text-gray-500">/</span>
+                    <span id="totalWordsToLearn" class="text-gray-500">10</span>
+                </div>
+            </div>
+            
+            <!-- 单词卡片 -->
+            <div class="word-card mb-6 mx-auto" id="wordCard">
+                <div class="word-card-inner">
+                    <div class="word-card-front bg-white card-shadow">
+                        <h3 class="text-4xl font-bold text-dark mb-4" id="wordEnglish">apple</h3>
+                        <button id="playAudioBtn" class="bg-primary/10 text-primary px-4 py-2 rounded-full mb-4 btn-bounce">
+                            <i class="fa fa-volume-up mr-1"></i>听发音
+                        </button>
+                        <p class="text-gray-500 text-sm">点击卡片查看中文意思</p>
+                    </div>
+                    <div class="word-card-back bg-gradient-to-r from-primary to-secondary card-shadow text-white">
+                        <h3 class="text-3xl font-bold mb-2" id="wordChinese">苹果</h3>
+                        <p class="text-lg mb-4" id="wordPhonetic">/ˈæpl/</p>
+                        <p class="text-sm opacity-90" id="wordExample">I have an apple.</p>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 操作按钮 -->
+            <div class="flex justify-between space-x-4 mb-6">
+                <button id="dontKnowBtn" class="flex-1 bg-gray-200 text-gray-700 py-4 rounded-xl btn-bounce font-bold">
+                    <i class="fa fa-times mr-2"></i>不认识
+                </button>
+                <button id="knowBtn" class="flex-1 bg-secondary text-white py-4 rounded-xl btn-bounce font-bold">
+                    <i class="fa fa-check mr-2"></i>认识
+                </button>
+                <button id="chopBtn" class="flex-1 bg-primary text-white py-4 rounded-xl btn-bounce font-bold">
+                    <i class="fa fa-cut mr-2"></i>斩掉
+                </button>
+            </div>
+            
+            <!-- 学习进度 -->
+            <div class="bg-white rounded-xl p-4 card-shadow">
+                <div class="flex justify-between items-center mb-2">
+                    <span class="text-sm text-gray-500">本次学习进度</span>
+                    <span id="learnProgressPercent" class="text-sm font-bold text-primary">0%</span>
+                </div>
+                <div class="w-full bg-gray-200 rounded-full h-3">
+                    <div id="learnProgressBar" class="bg-gradient-to-r from-primary to-secondary h-3 rounded-full transition-all duration-500" style="width: 0%"></div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 词库选择页面 -->
+        <div id="wordLibraryPage" class="page hidden">
+            <div class="flex justify-between items-center mb-6">
+                <button id="backToHomeFromLibraryBtn" class="text-gray-500 hover:text-primary text-xl">
+                    <i class="fa fa-arrow-left"></i>
+                </button>
+                <h2 class="text-xl font-bold text-dark">词库选择</h2>
+                <button id="uploadWordListBtn" class="text-primary hover:text-primary/80 text-xl">
+                    <i class="fa fa-upload"></i>
+                </button>
+            </div>
+            
+            <!-- 学习设置 -->
+            <div class="bg-white rounded-2xl p-4 mb-6 card-shadow">
+                <h3 class="font-bold text-dark mb-4">学习设置</h3>
+                <div class="flex items-center justify-between mb-4">
+                    <span class="text-gray-700">每天学习单词数</span>
+                    <div class="flex items-center">
+                        <button id="decreaseWordsBtn" class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center btn-bounce">
+                            <i class="fa fa-minus text-xs"></i>
+                        </button>
+                        <span id="dailyWordsCount" class="mx-4 font-bold text-primary">10</span>
+                        <button id="increaseWordsBtn" class="w-8 h-8 bg-gray-200 rounded-full flex items-center justify-center btn-bounce">
+                            <i class="fa fa-plus text-xs"></i>
+                        </button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 内置词库 -->
+            <div class="bg-white rounded-2xl p-4 mb-6 card-shadow">
+                <h3 class="font-bold text-dark mb-4">内置词库</h3>
+                <div class="space-y-3" id="builtInLibraries">
+                    <div class="library-item p-3 border border-gray-200 rounded-xl flex justify-between items-center cursor-pointer hover:border-primary transition-colors" data-library="powerup2">
+                        <div>
+                            <h4 class="font-bold">Power Up 2</h4>
+                            <p class="text-sm text-gray-500">共120个单词</p>
+                        </div>
+                        <div class="w-6 h-6 rounded-full border-2 border-gray-300 flex items-center justify-center">
+                            <i class="fa fa-check text-white text-xs hidden"></i>
+                        </div>
+                    </div>
+                    <div class="library-item p-3 border border-gray-200 rounded-xl flex justify-between items-center cursor-pointer hover:border-primary transition-colors" data-library="powerup3">
+                        <div>
+                            <h4 class="font-bold">Power Up 3</h4>
+                            <p class="text-sm text-gray-500">共150个单词</p>
+                        </div>
+                        <div class="w-6 h-6 rounded-full border-2 border-gray-300 flex items-center justify-center">
+                            <i class="fa fa-check text-white text-xs hidden"></i>
+                        </div>
+                    </div>
+                    <div class="library-item p-3 border border-gray-200 rounded-xl flex justify-between items-center cursor-pointer hover:border-primary transition-colors" data-library="thinkstarter">
+                        <div>
+                            <h4 class="font-bold">Think Starter</h4>
+                            <p class="text-sm text-gray-500">共100个单词</p>
+                        </div>
+                        <div class="w-6 h-6 rounded-full border-2 border-gray-300 flex items-center justify-center">
+                            <i class="fa fa-check text-white text-xs hidden"></i>
+                        </div>
+                    </div>
+                    <div class="library-item p-3 border border-gray-200 rounded-xl flex justify-between items-center cursor-pointer hover:border-primary transition-colors" data-library="think1">
+                        <div>
+                            <h4 class="font-bold">Think 1</h4>
+                            <p class="text-sm text-gray-500">共180个单词</p>
+                        </div>
+                        <div class="w-6 h-6 rounded-full border-2 border-gray-300 flex items-center justify-center">
+                            <i class="fa fa-check text-white text-xs hidden"></i>
+                        </div>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 自定义词库 -->
+            <div class="bg-white rounded-2xl p-4 card-shadow">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-dark">我的词库</h3>
+                    <button id="importWordListBtn" class="text-primary text-sm">
+                        <i class="fa fa-download mr-1"></i>导入词库
+                    </button>
+                </div>
+                <div id="customLibraries" class="space-y-3">
+                    <div class="text-center text-gray-500 py-8">
+                        <i class="fa fa-folder-open text-4xl mb-2"></i>
+                        <p>还没有自定义词库</p>
+                        <p class="text-sm">点击右上角上传按钮创建</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 积分奖励页面 -->
+        <div id="rewardsPage" class="page hidden">
+            <div class="flex justify-between items-center mb-6">
+                <button id="backToHomeFromRewardsBtn" class="text-gray-500 hover:text-primary text-xl">
+                    <i class="fa fa-arrow-left"></i>
+                </button>
+                <h2 class="text-xl font-bold text-dark">积分奖励</h2>
+                <div class="flex items-center bg-accent/20 px-3 py-1 rounded-full">
+                    <i class="fa fa-star text-warning mr-1"></i>
+                    <span id="rewardsPoints" class="font-bold">0</span>
+                </div>
+            </div>
+            
+            <!-- 等级进度 -->
+            <div class="bg-white rounded-2xl p-4 mb-6 card-shadow">
+                <div class="flex items-center justify-between mb-4">
+                    <div>
+                        <h3 class="font-bold text-dark">当前等级</h3>
+                        <p class="text-3xl font-bold text-primary" id="currentLevelDisplay">Lv.1 小学徒</p>
+                    </div>
+                    <div class="relative">
+                        <svg class="progress-ring w-20 h-20" viewBox="0 0 120 120">
+                            <circle class="progress-ring-circle stroke-gray-200" stroke-width="10" fill="transparent" r="50" cx="60" cy="60"></circle>
+                            <circle id="levelProgressCircle" class="progress-ring-circle stroke-primary" stroke-width="10" fill="transparent" r="50" cx="60" cy="60" stroke-dasharray="314.16" stroke-dashoffset="314.16"></circle>
+                        </svg>
+                        <div class="absolute inset-0 flex items-center justify-center">
+                            <span id="levelProgressPercent" class="text-sm font-bold">0%</span>
+                        </div>
+                    </div>
+                </div>
+                <div class="text-sm text-gray-500">
+                    再获得 <span id="pointsToNextLevel" class="font-bold text-primary">100</span> 积分即可升级到 <span id="nextLevelName" class="font-bold">Lv.2 小书生</span>
+                </div>
+            </div>
+            
+            <!-- 家长设置的奖励 -->
+            <div class="bg-white rounded-2xl p-4 mb-6 card-shadow">
+                <div class="flex justify-between items-center mb-4">
+                    <h3 class="font-bold text-dark">可兑换奖励</h3>
+                    <button id="addRewardBtn" class="text-primary text-sm">
+                        <i class="fa fa-plus mr-1"></i>添加奖励
+                    </button>
+                </div>
+                <div id="rewardsList" class="space-y-3">
+                    <div class="reward-item p-3 border border-gray-200 rounded-xl flex justify-between items-center">
+                        <div>
+                            <h4 class="font-bold">看30分钟动画片</h4>
+                            <p class="text-sm text-gray-500">需要50积分</p>
+                        </div>
+                        <button class="bg-primary text-white px-3 py-1 rounded-full text-sm btn-bounce">兑换</button>
+                    </div>
+                    <div class="reward-item p-3 border border-gray-200 rounded-xl flex justify-between items-center">
+                        <div>
+                            <h4 class="font-bold">周末去公园玩</h4>
+                            <p class="text-sm text-gray-500">需要200积分</p>
+                        </div>
+                        <button class="bg-primary text-white px-3 py-1 rounded-full text-sm btn-bounce">兑换</button>
+                    </div>
+                    <div class="reward-item p-3 border border-gray-200 rounded-xl flex justify-between items-center">
+                        <div>
+                            <h4 class="font-bold">买一个小玩具</h4>
+                            <p class="text-sm text-gray-500">需要500积分</p>
+                        </div>
+                        <button class="bg-primary text-white px-3 py-1 rounded-full text-sm btn-bounce">兑换</button>
+                    </div>
+                </div>
+            </div>
+            
+            <!-- 积分记录 -->
+            <div class="bg-white rounded-2xl p-4 card-shadow">
+                <h3 class="font-bold text-dark mb-4">积分记录</h3>
+                <div id="pointsHistory" class="space-y-3">
+                    <div class="text-center text-gray-500 py-4">
+                        <p>暂无积分记录</p>
+                    </div>
+                </div>
+            </div>
+        </div>
+        
+        <!-- 学习完成页面 -->
+        <div id="completePage" class="page hidden">
+            <div class="text-center py-12">
+                <div class="w-32 h-32 bg-gradient-to-r from-primary to-secondary rounded-full flex items-center justify-center mx-auto mb-6">
+                    <i class="fa fa-trophy text-white text-6xl"></i>
+                </div>
+                <h2 class="text-3xl font-bold text-dark mb-4">太棒了！</h2>
+                <p class="text-gray-500 mb-6">你已经完成了今天的学习任务</p>
+                
+                <div class="bg-white rounded-2xl p-6 mb-6 card-shadow">
+                    <div class="grid grid-cols-3 gap-4">
+                        <div class="text-center">
+                            <p class="text-2xl font-bold text-primary" id="completedWordsCount">10</p>
+                            <p class="text-sm text-gray-500">学习单词</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-2xl font-bold text-secondary" id="earnedPoints">20</p>
+                            <p class="text-sm text-gray-500">获得积分</p>
+                        </div>
+                        <div class="text-center">
+                            <p class="text-2xl font-bold text-accent" id="choppedWords">3</p>
+                            <p class="text-sm text-gray-500">斩掉单词</p>
+                        </div>
+                    </div>
+                </div>
+                
+                <button id="backToHomeFromCompleteBtn" class="bg-gradient-to-r from-primary to-secondary text-white px-8 py-4 rounded-xl btn-bounce font-bold text-lg">
+                    返回首页
+                </button>
+            </div>
+        </div>
+    </main>
+
+    <!-- 底部导航栏 -->
+    <nav class="fixed bottom-0 left-0 right-0 bg-white shadow-lg border-t border-gray-200">
+        <div class="max-w-md mx-auto flex justify-around py-3">
+            <button class="nav-item flex flex-col items-center text-primary" data-page="homePage">
+                <i class="fa fa-home text-xl mb-1"></i>
+                <span class="text-xs">首页</span>
+            </button>
+            <button class="nav-item flex flex-col items-center text-gray-400" data-page="learnPage">
+                <i class="fa fa-book text-xl mb-1"></i>
+                <span class="text-xs">学习</span>
+            </button>
+            <button class="nav-item flex flex-col items-center text-gray-400" data-page="wordLibraryPage">
+                <i class="fa fa-list text-xl mb-1"></i>
+                <span class="text-xs">词库</span>
+            </button>
+            <button class="nav-item flex flex-col items-center text-gray-400" data-page="rewardsPage">
+                <i class="fa fa-gift text-xl mb-1"></i>
+                <span class="text-xs">奖励</span>
+            </button>
+        </div>
+    </nav>
+
+    <!-- 隐藏的文件输入 -->
+    <input type="file" id="fileInput" accept=".csv,.txt,.xlsx" class="hidden">
+
+    <script>
+        // 应用状态
+        const appState = {
+            user: {
+                name: '小朋友',
+                points: 0,
+                level: 1,
+                streakDays: 0,
+                lastCheckInDate: null,
+                totalWordsLearned: 0,
+                masteredWords: 0
+            },
+            settings: {
+                dailyWords: 10,
+                currentLibrary: 'powerup2'
+            },
+            learning: {
+                currentWordIndex: 0,
+                wordsToLearn: [],
+                learnedWords: [],
+                choppedWords: [],
+                reviewWords: []
+            },
+            libraries: {
+                builtIn: {
+                    powerup2: [
+                        { english: 'apple', chinese: '苹果', phonetic: '/ˈæpl/', example: 'I have an apple.' },
+                        { english: 'banana', chinese: '香蕉', phonetic: '/bəˈnɑːnə/', example: 'I like bananas.' },
+                        { english: 'cat', chinese: '猫', phonetic: '/kæt/', example: 'The cat is black.' },
+                        { english: 'dog', chinese: '狗', phonetic: '/dɒɡ/', example: 'I have a dog.' },
+                        { english: 'elephant', chinese: '大象', phonetic: '/ˈelɪfənt/', example: 'The elephant is big.' },
+                        { english: 'fish', chinese: '鱼', phonetic: '/fɪʃ/', example: 'I see a fish.' },
+                        { english: 'girl', chinese: '女孩', phonetic: '/ɡɜːl/', example: 'She is a girl.' },
+                        { english: 'house', chinese: '房子', phonetic: '/haʊs/', example: 'This is my house.' },
+                        { english: 'ice cream', chinese: '冰淇淋', phonetic: '/ˈaɪs kriːm/', example: 'I love ice cream.' },
+                        { english: 'juice', chinese: '果汁', phonetic: '/dʒuːs/', example: 'I drink juice.' },
+                        { english: 'kite', chinese: '风筝', phonetic: '/kaɪt/', example: 'I fly a kite.' },
+                        { english: 'lion', chinese: '狮子', phonetic: '/ˈlaɪən/', example: 'The lion is strong.' },
+                        { english: 'monkey', chinese: '猴子', phonetic: '/ˈmʌŋki/', example: 'The monkey is funny.' },
+                        { english: 'nose', chinese: '鼻子', phonetic: '/nəʊz/', example: 'Touch your nose.' },
+                        { english: 'orange', chinese: '橙子', phonetic: '/ˈɒrɪndʒ/', example: 'This is an orange.' }
+                    ],
+                    powerup3: [
+                        { english: 'book', chinese: '书', phonetic: '/bʊk/', example: 'I read a book.' },
+                        { english: 'pencil', chinese: '铅笔', phonetic: '/ˈpensl/', example: 'I have a pencil.' },
+                        { english: 'school', chinese: '学校', phonetic: '/skuːl/', example: 'I go to school.' },
+                        { english: 'teacher', chinese: '老师', phonetic: '/ˈtiːtʃə/', example: 'She is my teacher.' },
+                        { english: 'student', chinese: '学生', phonetic: '/ˈstjuːdnt/', example: 'I am a student.' },
+                        { english: 'classroom', chinese: '教室', phonetic: '/ˈklɑːsruːm/', example: 'This is our classroom.' },
+                        { english: 'desk', chinese: '书桌', phonetic: '/desk/', example: 'This is my desk.' },
+                        { english: 'chair', chinese: '椅子', phonetic: '/tʃeə/', example: 'Sit on the chair.' },
+                        { english: 'blackboard', chinese: '黑板', phonetic: '/ˈblækbɔːd/', example: 'Look at the blackboard.' },
+                        { english: 'pen', chinese: '钢笔', phonetic: '/pen/', example: 'I write with a pen.' }
+                    ],
+                    thinkstarter: [
+                        { english: 'hello', chinese: '你好', phonetic: '/həˈləʊ/', example: 'Hello, my name is Tom.' },
+                        { english: 'goodbye', chinese: '再见', phonetic: '/ˌɡʊdˈbaɪ/', example: 'Goodbye, see you tomorrow.' },
+                        { english: 'thank you', chinese: '谢谢你', phonetic: '/θæŋk juː/', example: 'Thank you very much.' },
+                        { english: 'sorry', chinese: '对不起', phonetic: '/ˈsɒri/', example: 'I am sorry.' },
+                        { english: 'yes', chinese: '是', phonetic: '/jes/', example: 'Yes, I do.' },
+                        { english: 'no', chinese: '不', phonetic: '/nəʊ/', example: 'No, I don\'t.' },
+                        { english: 'please', chinese: '请', phonetic: '/pliːz/', example: 'Please sit down.' },
+                        { english: 'excuse me', chinese: '打扰一下', phonetic: '/ɪkˈskjuːz miː/', example: 'Excuse me, where is the toilet?' }
+                    ],
+                    think1: [
+                        { english: 'family', chinese: '家庭', phonetic: '/ˈfæməli/', example: 'This is my family.' },
+                        { english: 'father', chinese: '父亲', phonetic: '/ˈfɑːðə/', example: 'My father is a doctor.' },
+                        { english: 'mother', chinese: '母亲', phonetic: '/ˈmʌðə/', example: 'My mother is a teacher.' },
+                        { english: 'brother', chinese: '兄弟', phonetic: '/ˈbrʌðə/', example: 'I have a brother.' },
+                        { english: 'sister', chinese: '姐妹', phonetic: '/ˈsɪstə/', example: 'She is my sister.' },
+                        { english: 'grandfather', chinese: '祖父', phonetic: '/ˈɡrænfɑːðə/', example: 'My grandfather is old.' },
+                        { english: 'grandmother', chinese: '祖母', phonetic: '/ˈɡrænmʌðə/', example: 'I love my grandmother.' }
+                    ]
+                },
+                custom: {}
+            },
+            rewards: [
+                { id: 1, name: '看30分钟动画片', points: 50 },
+                { id: 2, name: '周末去公园玩', points: 200 },
+                { id: 3, name: '买一个小玩具', points: 500 }
+            ],
+            pointsHistory: []
+        };
+
+        // 等级配置
+        const levels = [
+            { level: 1, name: '小学徒', points: 0 },
+            { level: 2, name: '小书生', points: 100 },
+            { level: 3, name: '小秀才', points: 300 },
+            { level: 4, name: '小举人', points: 600 },
+            { level: 5, name: '小进士', points: 1000 },
+            { level: 6, name: '大学士', points: 1500 },
+            { level: 7, name: '大文豪', points: 2100 },
+            { level: 8, name: '词圣', points: 2800 },
+            { level: 9, name: '词仙', points: 3600 },
+            { level: 10, name: '词神', points: 4500 }
+        ];
+
+        // DOM元素
+        const elements = {
+            // 导航
+            navItems: document.querySelectorAll('.nav-item'),
+            
+            // 页面
+            pages: document.querySelectorAll('.page'),
+            homePage: document.getElementById('homePage'),
+            learnPage: document.getElementById('learnPage'),
+            wordLibraryPage: document.getElementById('wordLibraryPage'),
+            rewardsPage: document.getElementById('rewardsPage'),
+            completePage: document.getElementById('completePage'),
+            
+            // 首页元素
+            totalPoints: document.getElementById('totalPoints'),
+            userLevel: document.getElementById('userLevel'),
+            todayProgress: document.getElementById('todayProgress'),
+            todayProgressBar: document.getElementById('todayProgressBar'),
+            streakDays: document.getElementById('streakDays'),
+            totalWords: document.getElementById('totalWords'),
+            masteredWords: document.getElementById('masteredWords'),
+            startLearnBtn: document.getElementById('startLearnBtn'),
+            reviewBtn: document.getElementById('reviewBtn'),
+            wordLibraryBtn: document.getElementById('wordLibraryBtn'),
+            rewardsBtn: document.getElementById('rewardsBtn'),
+            checkInBtn: document.getElementById('checkInBtn'),
+            settingsBtn: document.getElementById('settingsBtn'),
+            
+            // 学习页面元素
+            backToHomeBtn: document.getElementById('backToHomeBtn'),
+            learnTitle: document.getElementById('learnTitle'),
+            currentWordIndex: document.getElementById('currentWordIndex'),
+            totalWordsToLearn: document.getElementById('totalWordsToLearn'),
+            wordCard: document.getElementById('wordCard'),
+            wordEnglish: document.getElementById('wordEnglish'),
+            wordChinese: document.getElementById('wordChinese'),
+            wordPhonetic: document.getElementById('wordPhonetic'),
+            wordExample: document.getElementById('wordExample'),
+            playAudioBtn: document.getElementById('playAudioBtn'),
+            dontKnowBtn: document.getElementById('dontKnowBtn'),
+            knowBtn: document.getElementById('knowBtn'),
+            chopBtn: document.getElementById('chopBtn'),
+            learnProgressPercent: document.getElementById('learnProgressPercent'),
+            learnProgressBar: document.getElementById('learnProgressBar'),
+            
+            // 词库页面元素
+            backToHomeFromLibraryBtn: document.getElementById('backToHomeFromLibraryBtn'),
+            uploadWordListBtn: document.getElementById('uploadWordListBtn'),
+            dailyWordsCount: document.getElementById('dailyWordsCount'),
+            decreaseWordsBtn: document.getElementById('decreaseWordsBtn'),
+            increaseWordsBtn: document.getElementById('increaseWordsBtn'),
+            builtInLibraries: document.getElementById('builtInLibraries'),
+            customLibraries: document.getElementById('customLibraries'),
+            importWordListBtn: document.getElementById('importWordListBtn'),
+            
+            // 奖励页面元素
+            backToHomeFromRewardsBtn: document.getElementById('backToHomeFromRewardsBtn'),
+            rewardsPoints: document.getElementById('rewardsPoints'),
+            currentLevelDisplay: document.getElementById('currentLevelDisplay'),
+            levelProgressCircle: document.getElementById('levelProgressCircle'),
+            levelProgressPercent: document.getElementById('levelProgressPercent'),
+            pointsToNextLevel: document.getElementById('pointsToNextLevel'),
+            nextLevelName: document.getElementById('nextLevelName'),
+            addRewardBtn: document.getElementById('addRewardBtn'),
+            rewardsList: document.getElementById('rewardsList'),
+            pointsHistory: document.getElementById('pointsHistory'),
+            
+            // 完成页面元素
+            completedWordsCount: document.getElementById('completedWordsCount'),
+            earnedPoints: document.getElementById('earnedPoints'),
+            choppedWords: document.getElementById('choppedWords'),
+            backToHomeFromCompleteBtn: document.getElementById('backToHomeFromCompleteBtn'),
+            
+            // 文件输入
+            fileInput: document.getElementById('fileInput')
+        };
+
+        // 初始化应用
+        function initApp() {
+            loadAppState();
+            updateUI();
+            setupEventListeners();
+            checkDailyReset();
+        }
+
+        // 加载应用状态
+        function loadAppState() {
+            const savedState = localStorage.getItem('wordKingAppState');
+            if (savedState) {
+                const parsedState = JSON.parse(savedState);
+                Object.assign(appState, parsedState);
+            }
+        }
+
+        // 保存应用状态
+        function saveAppState() {
+            localStorage.setItem('wordKingAppState', JSON.stringify(appState));
+        }
+
+        // 更新UI
+        function updateUI() {
+            updateHomePageUI();
+            updateRewardsPageUI();
+            updateLibraryPageUI();
+        }
+
+        // 更新首页UI
+        function updateHomePageUI() {
+            elements.totalPoints.textContent = appState.user.points;
+            elements.userLevel.textContent = `Lv.${appState.user.level}`;
+            elements.streakDays.textContent = appState.user.streakDays;
+            elements.totalWords.textContent = appState.user.totalWordsLearned;
+            elements.masteredWords.textContent = appState.user.masteredWords;
+            
+            // 更新今日进度
+            const todayLearned = appState.learning.learnedWords.length;
+            const dailyGoal = appState.settings.dailyWords;
+            const progressPercent = Math.min((todayLearned / dailyGoal) * 100, 100);
+            
+            elements.todayProgress.textContent = `${todayLearned}/${dailyGoal}`;
+            elements.todayProgressBar.style.width = `${progressPercent}%`;
+            
+            // 更新打卡日历
+            updateCheckInCalendar();
+        }
+
+        // 更新打卡日历
+        function updateCheckInCalendar() {
+            const today = new Date();
+            const todayDay = today.getDay();
+            
+            // 清空所有打卡标记
+            document.querySelectorAll('[data-day]').forEach(dayEl => {
+                dayEl.className = 'w-8 h-8 rounded-full bg-gray-200 mx-auto flex items-center justify-center text-xs';
+                dayEl.innerHTML = '';
+            });
+            
+            // 标记今天
+            const todayEl = document.querySelector(`[data-day="${todayDay}"]`);
+            if (todayEl) {
+                todayEl.classList.add('border-2', 'border-primary');
+            }
+            
+            // 标记已打卡的日子
+            if (appState.user.lastCheckInDate) {
+                const lastCheckIn = new Date(appState.user.lastCheckInDate);
+                const lastCheckInDay = lastCheckIn.getDay();
+                
+                // 检查是否是今天
+                if (isSameDay(lastCheckIn, today)) {
+                    const checkedInEl = document.querySelector(`[data-day="${lastCheckInDay}"]`);
+                    if (checkedInEl) {
+                        checkedInEl.classList.remove('bg-gray-200');
+                        checkedInEl.classList.add('bg-primary', 'text-white');
+                        checkedInEl.innerHTML = '<i class="fa fa-check"></i>';
+                        
+                        // 禁用打卡按钮
+                        elements.checkInBtn.disabled = true;
+                        elements.checkInBtn.classList.add('opacity-50', 'cursor-not-allowed');
+                        elements.checkInBtn.innerHTML = '<i class="fa fa-check mr-1"></i>已打卡';
+                    }
+                }
+            }
+        }
+
+        // 更新奖励页面UI
+        function updateRewardsPageUI() {
+            elements.rewardsPoints.textContent = appState.user.points;
+            
+            // 更新等级信息
+            const currentLevelInfo = getCurrentLevelInfo();
+            const nextLevelInfo = getNextLevelInfo();
+            
+            elements.currentLevelDisplay.textContent = `Lv.${currentLevelInfo.level} ${currentLevelInfo.name}`;
+            
+            if (nextLevelInfo) {
+                const pointsForCurrentLevel = currentLevelInfo.points;
+                const pointsForNextLevel = nextLevelInfo.points;
+                const pointsIntoLevel = appState.user.points - pointsForCurrentLevel;
+                const pointsNeeded = pointsForNextLevel - pointsForCurrentLevel;
+                const progressPercent = (pointsIntoLevel / pointsNeeded) * 100;
+                
+                elements.levelProgressCircle.style.strokeDashoffset = 314.16 - (314.16 * progressPercent / 100);
+                elements.levelProgressPercent.textContent = `${Math.round(progressPercent)}%`;
+                elements.pointsToNextLevel.textContent = pointsForNextLevel - appState.user.points;
+                elements.nextLevelName.textContent = `Lv.${nextLevelInfo.level} ${nextLevelInfo.name}`;
+            } else {
+                // 已经是最高等级
+                elements.levelProgressCircle.style.strokeDashoffset = 0;
+                elements.levelProgressPercent.textContent = '100%';
+                elements.pointsToNextLevel.textContent = 0;
+                elements.nextLevelName.textContent = '已达最高等级';
+            }
+            
+            // 更新奖励列表
+            renderRewardsList();
+            
+            // 更新积分记录
+            renderPointsHistory();
+        }
+
+        // 更新词库页面UI
+        function updateLibraryPageUI() {
+            elements.dailyWordsCount.textContent = appState.settings.dailyWords;
+            
+            // 更新选中的词库
+            document.querySelectorAll('.library-item').forEach(item => {
+                const libraryId = item.dataset.library;
+                const checkIcon = item.querySelector('.fa-check');
+                const circle = item.querySelector('.w-6');
+                
+                if (libraryId === appState.settings.currentLibrary) {
+                    checkIcon.classList.remove('hidden');
+                    circle.classList.add('bg-primary', 'border-primary');
+                    circle.classList.remove('border-gray-300');
+                } else {
+                    checkIcon.classList.add('hidden');
+                    circle.classList.remove('bg-primary', 'border-primary');
+                    circle.classList.add('border-gray-300');
+                }
+            });
+            
+            // 更新自定义词库
+            renderCustomLibraries();
+        }
+
+        // 渲染奖励列表
+        function renderRewardsList() {
+            if (appState.rewards.length === 0) {
+                elements.rewardsList.innerHTML = `
+                    <div class="text-center text-gray-500 py-4">
+                        <p>还没有设置奖励</p>
+                        <p class="text-sm">点击右上角添加奖励</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            elements.rewardsList.innerHTML = appState.rewards.map(reward => `
+                <div class="reward-item p-3 border border-gray-200 rounded-xl flex justify-between items-center">
+                    <div>
+                        <h4 class="font-bold">${reward.name}</h4>
+                        <p class="text-sm text-gray-500">需要${reward.points}积分</p>
+                    </div>
+                    <button class="reward-exchange-btn bg-primary text-white px-3 py-1 rounded-full text-sm btn-bounce ${appState.user.points < reward.points ? 'opacity-50 cursor-not-allowed' : ''}" 
+                            data-reward-id="${reward.id}" 
+                            ${appState.user.points < reward.points ? 'disabled' : ''}>
+                        兑换
+                    </button>
+                </div>
+            `).join('');
+            
+            // 添加兑换事件监听
+            document.querySelectorAll('.reward-exchange-btn').forEach(btn => {
+                btn.addEventListener('click', handleRewardExchange);
+            });
+        }
+
+        // 渲染积分记录
+        function renderPointsHistory() {
+            if (appState.pointsHistory.length === 0) {
+                elements.pointsHistory.innerHTML = `
+                    <div class="text-center text-gray-500 py-4">
+                        <p>暂无积分记录</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            // 只显示最近10条记录
+            const recentHistory = appState.pointsHistory.slice(-10).reverse();
+            
+            elements.pointsHistory.innerHTML = recentHistory.map(record => `
+                <div class="flex justify-between items-center py-2 border-b border-gray-100 last:border-0">
+                    <div>
+                        <p class="text-sm">${record.description}</p>
+                        <p class="text-xs text-gray-500">${formatDate(record.date)}</p>
+                    </div>
+                    <span class="font-bold ${record.points > 0 ? 'text-green-500' : 'text-red-500'}">
+                        ${record.points > 0 ? '+' : ''}${record.points}
+                    </span>
+                </div>
+            `).join('');
+        }
+
+        // 渲染自定义词库
+        function renderCustomLibraries() {
+            const customLibraryKeys = Object.keys(appState.libraries.custom);
+            
+            if (customLibraryKeys.length === 0) {
+                elements.customLibraries.innerHTML = `
+                    <div class="text-center text-gray-500 py-8">
+                        <i class="fa fa-folder-open text-4xl mb-2"></i>
+                        <p>还没有自定义词库</p>
+                        <p class="text-sm">点击右上角上传按钮创建</p>
+                    </div>
+                `;
+                return;
+            }
+            
+            elements.customLibraries.innerHTML = customLibraryKeys.map(key => {
+                const library = appState.libraries.custom[key];
+                return `
+                    <div class="library-item p-3 border border-gray-200 rounded-xl flex justify-between items-center cursor-pointer hover:border-primary transition-colors" data-library="${key}">
+                        <div>
+                            <h4 class="font-bold">${library.name}</h4>
+                            <p class="text-sm text-gray-500">共${library.words.length}个单词</p>
+                        </div>
+                        <div class="flex items-center space-x-2">
+                            <button class="delete-library-btn text-gray-400 hover:text-danger" data-library="${key}">
+                                <i class="fa fa-trash"></i>
+                            </button>
+                            <div class="w-6 h-6 rounded-full border-2 border-gray-300 flex items-center justify-center">
+                                <i class="fa fa-check text-white text-xs hidden"></i>
+                            </div>
+                        </div>
+                    </div>
+                `;
+            }).join('');
+            
+            // 添加事件监听
+            document.querySelectorAll('.library-item[data-library^="custom_"]').forEach(item => {
+                item.addEventListener('click', (e) => {
+                    if (!e.target.closest('.delete-library-btn')) {
+                        selectLibrary(item.dataset.library);
+                    }
+                });
+            });
+            
+            document.querySelectorAll('.delete-library-btn').forEach(btn => {
+                btn.addEventListener('click', (e) => {
+                    e.stopPropagation();
+                    const libraryId = btn.dataset.library;
+                    if (confirm('确定要删除这个词库吗？')) {
+                        delete appState.libraries.custom[libraryId];
+                        if (appState.settings.currentLibrary === libraryId) {
+                            appState.settings.currentLibrary = 'powerup2';
+                        }
+                        saveAppState();
+                        updateLibraryPageUI();
+                    }
+                });
+            });
+        }
+
+        // 设置事件监听器
+        function setupEventListeners() {
+            // 底部导航
+            elements.navItems.forEach(item => {
+                item.addEventListener('click', () => {
+                    const pageId = item.dataset.page;
+                    if (pageId === 'learnPage') {
+                        startLearning();
+                    } else {
+                        showPage(pageId);
+                    }
+                });
+            });
+            
+            // 首页按钮
+            elements.startLearnBtn.addEventListener('click', startLearning);
+            elements.reviewBtn.addEventListener('click', startReview);
+            elements.wordLibraryBtn.addEventListener('click', () => showPage('wordLibraryPage'));
+            elements.rewardsBtn.addEventListener('click', () => showPage('rewardsPage'));
+            elements.checkInBtn.addEventListener('click', handleCheckIn);
+            
+            // 学习页面按钮
+            elements.backToHomeBtn.addEventListener('click', () => showPage('homePage'));
+            elements.wordCard.addEventListener('click', flipWordCard);
+            elements.playAudioBtn.addEventListener('click', playWordAudio);
+            elements.dontKnowBtn.addEventListener('click', () => handleWordResponse('dontknow'));
+            elements.knowBtn.addEventListener('click', () => handleWordResponse('know'));
+            elements.chopBtn.addEventListener('click', () => handleWordResponse('chop'));
+            
+            // 词库页面按钮
+            elements.backToHomeFromLibraryBtn.addEventListener('click', () => showPage('homePage'));
+            elements.uploadWordListBtn.addEventListener('click', () => elements.fileInput.click());
+            elements.importWordListBtn.addEventListener('click', () => elements.fileInput.click());
+            elements.decreaseWordsBtn.addEventListener('click', decreaseDailyWords);
+            elements.increaseWordsBtn.addEventListener('click', increaseDailyWords);
+            
+            // 内置词库选择
+            document.querySelectorAll('.library-item[data-library^="powerup"], .library-item[data-library^="think"]').forEach(item => {
+                item.addEventListener('click', () => selectLibrary(item.dataset.library));
+            });
+            
+            // 奖励页面按钮
+            elements.backToHomeFromRewardsBtn.addEventListener('click', () => showPage('homePage'));
+            elements.addRewardBtn.addEventListener('click', handleAddReward);
+            
+            // 完成页面按钮
+            elements.backToHomeFromCompleteBtn.addEventListener('click', () => showPage('homePage'));
+            
+            // 文件上传
+            elements.fileInput.addEventListener('change', handleFileUpload);
+        }
+
+        // 显示页面
+        function showPage(pageId) {
+            elements.pages.forEach(page => {
+                page.classList.add('hidden');
+            });
+            document.getElementById(pageId).classList.remove('hidden');
+            
+            // 更新底部导航
+            elements.navItems.forEach(item => {
+                if (item.dataset.page === pageId) {
+                    item.classList.remove('text-gray-400');
+                    item.classList.add('text-primary');
+                } else {
+                    item.classList.remove('text-primary');
+                    item.classList.add('text-gray-400');
+                }
+            });
+        }
+
+        // 开始学习
+        function startLearning() {
+            const currentLibrary = appState.settings.currentLibrary;
+            let allWords = [];
+            
+            // 获取当前词库的所有单词
+            if (currentLibrary.startsWith('custom_')) {
+                allWords = appState.libraries.custom[currentLibrary].words;
+            } else {
+                allWords = appState.libraries.builtIn[currentLibrary] || [];
+            }
+            
+            if (allWords.length === 0) {
+                alert('当前词库没有单词，请先选择其他词库或上传单词');
+                return;
+            }
+            
+            // 过滤掉已经斩掉的单词
+            const availableWords = allWords.filter(word => 
+                !appState.learning.choppedWords.some(chopped => 
+                    chopped.english === word.english && chopped.library === currentLibrary
+                )
+            );
+            
+            if (availableWords.length === 0) {
+                alert('恭喜你！已经掌握了这个词库的所有单词');
+                return;
+            }
+            
+            // 确定今天要学习的单词数量
+            const dailyGoal = appState.settings.dailyWords;
+            const alreadyLearnedToday = appState.learning.learnedWords.length;
+            const wordsToLearnToday = Math.min(dailyGoal - alreadyLearnedToday, availableWords.length);
+            
+            if (wordsToLearnToday <= 0) {
+                alert('今天的学习任务已经完成了，明天再来吧！');
+                return;
+            }
+            
+            // 随机选择单词
+            const shuffledWords = [...availableWords].sort(() => Math.random() - 0.5);
+            appState.learning.wordsToLearn = shuffledWords.slice(0, wordsToLearnToday);
+            appState.learning.currentWordIndex = 0;
+            
+            // 更新学习页面标题
+            elements.learnTitle.textContent = '学习单词';
+            
+            // 显示第一个单词
+            showCurrentWord();
+            
+            // 切换到学习页面
+            showPage('learnPage');
+        }
+
+        // 开始复习
+        function startReview() {
+            // 这里可以实现复习功能，复习之前学过但没有斩掉的单词
+            alert('复习功能即将上线，敬请期待！');
+        }
+
+        // 显示当前单词
+        function showCurrentWord() {
+            const currentWord = appState.learning.wordsToLearn[appState.learning.currentWordIndex];
+            
+            if (!currentWord) {
+                completeLearning();
+                return;
+            }
+            
+            // 重置卡片翻转状态
+            elements.wordCard.classList.remove('flipped');
+            
+            // 更新单词信息
+            elements.wordEnglish.textContent = currentWord.english;
+            elements.wordChinese.textContent = currentWord.chinese;
+            elements.wordPhonetic.textContent = currentWord.phonetic || '';
+            elements.wordExample.textContent = currentWord.example || '';
+            
+            // 更新进度
+            elements.currentWordIndex.textContent = appState.learning.currentWordIndex + 1;
+            elements.totalWordsToLearn.textContent = appState.learning.wordsToLearn.length;
+            
+            const progressPercent = ((appState.learning.currentWordIndex) / appState.learning.wordsToLearn.length) * 100;
+            elements.learnProgressPercent.textContent = `${Math.round(progressPercent)}%`;
+            elements.learnProgressBar.style.width = `${progressPercent}%`;
+        }
+
+        // 翻转单词卡片
+        function flipWordCard() {
+            elements.wordCard.classList.toggle('flipped');
+        }
+
+        // 播放单词发音
+        function playWordAudio() {
+            const currentWord = appState.learning.wordsToLearn[appState.learning.currentWordIndex];
+            if (currentWord && currentWord.english) {
+                // 使用Web Speech API播放发音
+                if ('speechSynthesis' in window) {
+                    const utterance = new SpeechSynthesisUtterance(currentWord.english);
+                    utterance.lang = 'en-US';
+                    utterance.rate = 0.8;
+                    speechSynthesis.speak(utterance);
+                } else {
+                    alert('您的浏览器不支持语音播放功能');
+                }
+            }
+        }
+
+        // 处理单词响应
+        function handleWordResponse(response) {
+            const currentWord = appState.learning.wordsToLearn[appState.learning.currentWordIndex];
+            const currentLibrary = appState.settings.currentLibrary;
+            
+            switch (response) {
+                case 'dontknow':
+                    // 不认识，放到后面再学
+                    appState.learning.wordsToLearn.push(currentWord);
+                    break;
+                    
+                case 'know':
+                    // 认识，加入已学习列表
+                    appState.learning.learnedWords.push({
+                        ...currentWord,
+                        library: currentLibrary,
+                        learnedAt: new Date().toISOString()
+                    });
+                    
+                    // 获得积分
+                    addPoints(2, '学习单词');
+                    break;
+                    
+                case 'chop':
+                    // 斩掉，不再出现
+                    appState.learning.choppedWords.push({
+                        ...currentWord,
+                        library: currentLibrary,
+                        choppedAt: new Date().toISOString()
+                    });
+                    
+                    appState.user.masteredWords++;
+                    
+                    // 获得更多积分
+                    addPoints(5, '斩掉单词');
+                    
+                    // 显示庆祝效果
+                    showConfetti();
+                    break;
+            }
+            
+            // 移动到下一个单词
+            appState.learning.currentWordIndex++;
+            
+            // 保存状态
+            saveAppState();
+            
+            // 显示下一个单词
+            showCurrentWord();
+        }
+
+        // 完成学习
+        function completeLearning() {
+            // 更新统计信息
+            const completedCount = appState.learning.learnedWords.length;
+            const choppedCount = appState.learning.choppedWords.filter(word => 
+                word.choppedAt && isToday(new Date(word.choppedAt))
+            ).length;
+            
+            appState.user.totalWordsLearned += completedCount;
+            
+            // 更新完成页面信息
+            elements.completedWordsCount.textContent = completedCount;
+            elements.earnedPoints.textContent = completedCount * 2 + choppedCount * 5;
+            elements.choppedWords.textContent = choppedCount;
+            
+            // 保存状态
+            saveAppState();
+            
+            // 显示完成页面
+            showPage('completePage');
+            
+            // 显示庆祝效果
+            showConfetti();
+        }
+
+        // 处理打卡
+        function handleCheckIn() {
+            const today = new Date();
+            
+            // 检查是否已经打卡
+            if (appState.user.lastCheckInDate && isSameDay(new Date(appState.user.lastCheckInDate), today)) {
+                alert('今天已经打卡过了，明天再来吧！');
+                return;
+            }
+            
+            // 检查连续打卡
+            const yesterday = new Date(today);
+            yesterday.setDate(yesterday.getDate() - 1);
+            
+            if (appState.user.lastCheckInDate && isSameDay(new Date(appState.user.lastCheckInDate), yesterday)) {
+                appState.user.streakDays++;
+            } else {
+                appState.user.streakDays = 1;
+            }
+            
+            // 更新最后打卡日期
+            appState.user.lastCheckInDate = today.toISOString();
+            
+            // 获得打卡积分
+            const checkInPoints = 10 + (appState.user.streakDays - 1) * 2; // 连续打卡每天多2积分
+            addPoints(checkInPoints, '每日打卡');
+            
+            // 保存状态
+            saveAppState();
+            
+            // 更新UI
+            updateHomePageUI();
+            
+            // 显示庆祝效果
+            showConfetti();
+            
+            alert(`打卡成功！获得${checkInPoints}积分，连续打卡${appState.user.streakDays}天`);
+        }
+
+        // 增加积分
+        function addPoints(points, description) {
+            appState.user.points += points;
+            
+            // 记录积分历史
+            appState.pointsHistory.push({
+                points: points,
+                description: description,
+                date: new Date().toISOString()
+            });
+            
+            // 检查升级
+            checkLevelUp();
+            
+            // 保存状态
+            saveAppState();
+            
+            // 更新UI
+            updateHomePageUI();
+            updateRewardsPageUI();
+        }
+
+        // 检查升级
+        function checkLevelUp() {
+            const currentLevel = appState.user.level;
+            let newLevel = currentLevel;
+            
+            // 找到当前应该的等级
+            for (let i = levels.length - 1; i >= 0; i--) {
+                if (appState.user.points >= levels[i].points) {
+                    newLevel = levels[i].level;
+                    break;
+                }
+            }
+            
+            // 如果升级了
+            if (newLevel > currentLevel) {
+                appState.user.level = newLevel;
+                
+                // 显示升级提示
+                setTimeout(() => {
+                    alert(`恭喜升级！你现在是 Lv.${newLevel} ${levels[newLevel - 1].name} 了！`);
+                    showConfetti();
+                }, 500);
+            }
+        }
+
+        // 获取当前等级信息
+        function getCurrentLevelInfo() {
+            for (let i = levels.length - 1; i >= 0; i--) {
+                if (appState.user.points >= levels[i].points) {
+                    return levels[i];
+                }
+            }
+            return levels[0];
+        }
+
+        // 获取下一级信息
+        function getNextLevelInfo() {
+            const currentLevel = getCurrentLevelInfo();
+            if (currentLevel.level < levels.length) {
+                return levels[currentLevel.level];
+            }
+            return null;
+        }
+
+        // 选择词库
+        function selectLibrary(libraryId) {
+            appState.settings.currentLibrary = libraryId;
+            saveAppState();
+            updateLibraryPageUI();
+        }
+
+        // 减少每日单词数
+        function decreaseDailyWords() {
+            if (appState.settings.dailyWords > 1) {
+                appState.settings.dailyWords--;
+                saveAppState();
+                updateLibraryPageUI();
+            }
+        }
+
+        // 增加每日单词数
+        function increaseDailyWords() {
+            if (appState.settings.dailyWords < 50) {
+                appState.settings.dailyWords++;
+                saveAppState();
+                updateLibraryPageUI();
+            }
+        }
+
+        // 处理文件上传
+        function handleFileUpload(event) {
+            const file = event.target.files[0];
+            if (!file) return;
+            
+            const reader = new FileReader();
+            
+            reader.onload = function(e) {
+                try {
+                    const content = e.target.result;
+                    const words = parseWordList(content, file.name);
+                    
+                    if (words.length === 0) {
+                        alert('文件中没有找到有效的单词');
+                        return;
+                    }
+                    
+                    // 创建自定义词库
+                    const libraryId = `custom_${Date.now()}`;
+                    const libraryName = file.name.replace(/\.[^/.]+$/, '');
+                    
+                    appState.libraries.custom[libraryId] = {
+                        name: libraryName,
+                        words: words,
+                        createdAt: new Date().toISOString()
+                    };
+                    
+                    // 自动选择这个词库
+                    appState.settings.currentLibrary = libraryId;
+                    
+                    // 保存状态
+                    saveAppState();
+                    
+                    // 更新UI
+                    updateLibraryPageUI();
+                    
+                    alert(`成功导入${words.length}个单词到词库"${libraryName}"`);
+                    
+                } catch (error) {
+                    console.error('解析文件失败:', error);
+                    alert('解析文件失败，请检查文件格式');
+                }
+            };
+            
+            reader.readAsText(file);
+            
+            // 重置文件输入
+            event.target.value = '';
+        }
+
+        // 解析单词列表
+        function parseWordList(content, fileName) {
+            const words = [];
+            const lines = content.split(/\r?\n/);
+            
+            // 跳过第一行标题（如果有的话）
+            let startIndex = 0;
+            if (lines.length > 0 && (lines[0].includes('英文') || lines[0].includes('英语') || lines[0].includes('English'))) {
+                startIndex = 1;
+            }
+            
+            for (let i = startIndex; i < lines.length; i++) {
+                const line = lines[i].trim();
+                if (!line) continue;
+                
+                // 支持的格式：英文,中文,音标,例句
+                // 或者：英文 中文 音标 例句
+                const parts = line.split(/[,，\t]/).map(part => part.trim());
+                
+                if (parts.length >= 2) {
+                    words.push({
+                        english: parts[0],
+                        chinese: parts[1],
+                        phonetic: parts[2] || '',
+                        example: parts[3] || ''
+                    });
+                }
+            }
+            
+            return words;
+        }
+
+        // 处理添加奖励
+        function handleAddReward() {
+            const name = prompt('请输入奖励名称：');
+            if (!name) return;
+            
+            const pointsStr = prompt('请输入需要的积分：');
+            const points = parseInt(pointsStr);
+            
+            if (isNaN(points) || points <= 0) {
+                alert('请输入有效的积分数字');
+                return;
+            }
+            
+            const newReward = {
+                id: Date.now(),
+                name: name,
+                points: points
+            };
+            
+            appState.rewards.push(newReward);
+            saveAppState();
+            updateRewardsPageUI();
+        }
+
+        // 处理奖励兑换
+        function handleRewardExchange(event) {
+            const rewardId = parseInt(event.target.dataset.rewardId);
+            const reward = appState.rewards.find(r => r.id === rewardId);
+            
+            if (!reward) return;
+            
+            if (appState.user.points < reward.points) {
+                alert('积分不足，无法兑换');
+                return;
+            }
+            
+            if (confirm(`确定要兑换"${reward.name}"吗？将消耗${reward.points}积分`)) {
+                // 扣除积分
+                addPoints(-reward.points, `兑换奖励：${reward.name}`);
+                
+                alert(`兑换成功！快去享受你的"${reward.name}"吧！`);
+            }
+        }
+
+        // 检查每日重置
+        function checkDailyReset() {
+            const today = new Date();
+            const lastLearnDate = localStorage.getItem('lastLearnDate');
+            
+            if (lastLearnDate && !isSameDay(new Date(lastLearnDate), today)) {
+                // 新的一天，重置今日学习记录
+                appState.learning.learnedWords = [];
+                localStorage.setItem('lastLearnDate', today.toISOString());
+                saveAppState();
+            } else if (!lastLearnDate) {
+                localStorage.setItem('lastLearnDate', today.toISOString());
+            }
+        }
+
+        // 显示彩带效果
+        function showConfetti() {
+            const colors = ['#FF6B6B', '#4ECDC4', '#FFE66D', '#95E1D3', '#A8E6CF', '#FFD93D'];
+            
+            for (let i = 0; i < 50; i++) {
+                const confetti = document.createElement('div');
+                confetti.className = 'confetti';
+                confetti.style.left = `${Math.random() * 100}%`;
+                confetti.style.top = '-10px';
+                confetti.style.backgroundColor = colors[Math.floor(Math.random() * colors.length)];
+                confetti.style.animationDelay = `${Math.random() * 2}s`;
+                confetti.style.borderRadius = Math.random() > 0.5 ? '50%' : '0';
+                
+                document.body.appendChild(confetti);
+                
+                // 3秒后移除
+                setTimeout(() => {
+                    confetti.remove();
+                }, 3000);
+            }
+        }
+
+        // 工具函数：判断两个日期是否是同一天
+        function isSameDay(date1, date2) {
+            return date1.getFullYear() === date2.getFullYear() &&
+                   date1.getMonth() === date2.getMonth() &&
+                   date1.getDate() === date2.getDate();
+        }
+
+        // 工具函数：判断日期是否是今天
+        function isToday(date) {
+            return isSameDay(date, new Date());
+        }
+
+        // 工具函数：格式化日期
+        function formatDate(dateString) {
+            const date = new Date(dateString);
+            return `${date.getMonth() + 1}/${date.getDate()} ${date.getHours()}:${String(date.getMinutes()).padStart(2, '0')}`;
+        }
+
+        // 启动应用
+        initApp();
+    </script>
+</body>
+</html>
